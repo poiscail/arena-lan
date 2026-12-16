@@ -1,4 +1,6 @@
-# Arena LAN
+<img src="logo.png" alt="" width="96">
+
+# Frag
 
 FPS à la première personne en réseau local, fait avec Godot 4.7.
 - **1 à 12 joueurs humains.**
