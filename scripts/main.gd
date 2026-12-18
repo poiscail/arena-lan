@@ -9,6 +9,7 @@ const OptionsScript := preload("res://scripts/options.gd")
 const ArmoryScript := preload("res://scripts/armory.gd")
 const LoadoutScript := preload("res://scripts/loadout.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
+const UpdaterScript := preload("res://scripts/updater.gd")
 
 var game: Node = null
 var _background: Node3D = null
@@ -220,6 +221,9 @@ func _build_ui() -> void:
 Tab : scores   ·   Échap : pause   ·   Touches modifiables dans Options", 15)
 	help.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	_menu.add_child(help)
+	var updater := UpdaterScript.new()
+	add_child(updater)
+	updater.setup(_menu)
 
 	# Salon
 	_lobby = VBoxContainer.new()

@@ -14,6 +14,10 @@ FPS à la première personne en réseau local, fait avec Godot 4.7.
 
 Tout le monde doit avoir **la même version** du jeu.
 
+**Mises à jour intégrées** : au démarrage, le jeu cherche tout seul une nouvelle version sur GitHub. Si elle existe, un bandeau vert apparaît en haut du menu. Un clic sur *Installer la mise à jour* télécharge le nouvel `ArenaLAN.exe`, remplace l'ancien et relance le jeu. Pseudo, XP, armurerie, classes et options sont gardés, car ils sont enregistrés hors de l'exécutable. Le bouton *Rechercher une mise à jour* (en bas du menu) relance la vérification à la main. Si le jeu est dans un dossier protégé (Program Files), déplace-le sur le Bureau ou dans Documents.
+
+**Pour publier une version** : change `config/version` dans `project.godot` (même numéro que le tag, par ex. `4.4` pour `v4.4`), exporte, puis publie une Release dont le fichier s'appelle exactement `ArenaLAN.exe`.
+
 ## Lancer depuis le code source
 - Double-clique sur **`Lancer.bat`** (Godot 4.7 doit être installé).
 - Ou bien ouvre `project.godot` dans Godot, puis appuie sur **F5**.
