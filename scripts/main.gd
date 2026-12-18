@@ -666,6 +666,10 @@ func _apply_cmdline() -> void:
 	for a in OS.get_cmdline_user_args():
 		var parts := a.trim_prefix("--").split("=", true, 1)
 		opts[parts[0]] = parts[1] if parts.size() > 1 else ""
+	if opts.has("pack"):
+		# Test : pack graphique pour cette partie seulement (non enregistré)
+		Net.gfx["pack"] = opts["pack"]
+		Net.apply_graphics()
 	if opts.has("port"):
 		_port_spin.value = int(opts["port"])
 	if opts.has("name"):

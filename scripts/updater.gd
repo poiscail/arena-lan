@@ -157,10 +157,23 @@ func _on_api_done(result: int, code: int, _headers: PackedStringArray, body: Pac
 	_show_banner()
 
 
+## Notes de la Release (Markdown) en texte simple : sans titres, gras ni code, puces « • ».
+static func _plain_notes(md: String) -> String:
+	var lines := PackedStringArray()
+	for line in md.replace("\r", "").split("\n"):
+		var l := line.strip_edges()
+		if l.begins_with("#") or (l == "" and (lines.is_empty() or lines[-1] == "")):
+			continue
+		if l.begins_with("- ") or l.begins_with("* "):
+			l = "• " + l.substr(2)
+		lines.append(l.replace("**", "").replace("__", "").replace("`", ""))
+	return "\n".join(lines).strip_edges()
+
+
 func _show_banner() -> void:
 	var tag: String = _latest.tag
 	_title.text = "Mise à jour disponible : %s  (tu as la %s)" % [tag, version()]
-	var notes: String = _latest.notes.strip_edges()
+	var notes := _plain_notes(_latest.notes)
 	_notes.text = notes.left(300) + ("…" if notes.length() > 300 else "")
 	_notes.visible = notes != ""
 	_info.text = "Version %s  ·  %s disponible" % [version(), tag]

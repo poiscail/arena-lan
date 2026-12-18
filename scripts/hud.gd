@@ -120,7 +120,7 @@ func _ready() -> void:
 	_feed = VBoxContainer.new()
 	_feed.add_theme_constant_override("separation", 4)
 	_feed.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_place(_feed, 1, 0, 1, 0, -470, 16, -16, 320)
+	_place(_feed, 1, 0, 1, 0, -470, 100, -16, 404)  # sous le bandeau des scores, qu'un long message recouvrait
 	root.add_child(_feed)
 
 	_center_box = PanelContainer.new()
@@ -294,6 +294,7 @@ func _build_bottom(root: Control) -> void:
 	var ammo_box := PanelContainer.new()
 	ammo_box.add_theme_stylebox_override("panel", UiTheme.accent_panel(Color(0.03, 0.05, 0.09, 0.78), UiTheme.ACCENT, 14))
 	_place(ammo_box, 1, 0, 1, 1, -360, 0, 0, 0)
+	ammo_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN  # noms d'armes longs : s'élargit vers la gauche, pas hors de l'écran
 	_bottom.add_child(ammo_box)
 	var ammo_v := VBoxContainer.new()
 	ammo_v.add_theme_constant_override("separation", 0)
