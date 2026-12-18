@@ -217,7 +217,9 @@ func apply_graphics() -> void:
 		# Exposition du pack graphique, par rapport à celle de la carte
 		if not we.has_meta("base_exposure"):
 			we.set_meta("base_exposure", env.tonemap_exposure)
-		env.tonemap_exposure = float(we.get_meta("base_exposure")) * float(Packs.get_pack(str(gfx.pack)).exposure)
+		var pack := Packs.get_pack(str(gfx.pack))
+		env.tonemap_exposure = float(we.get_meta("base_exposure")) * float(pack.exposure)
+		_apply_pack_sky(we, env, pack.sky)
 		if we.get_meta("sky_ambient", false):
 			# Le rendu standard donne une lumière ambiante du ciel trop bleue : on la mélange à un gris neutre
 			env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if adv else Environment.AMBIENT_SOURCE_BG
@@ -243,6 +245,51 @@ func apply_graphics() -> void:
 		env.volumetric_fog_density = vf
 		env.volumetric_fog_albedo = we.get_meta("volfog_color", Color(0.8, 0.8, 0.85))
 	graphics_changed.emit()
+
+
+## Ciel animé du pack graphique (étoiles, étoiles filantes, aurore...) à la place de celui de la carte.
+## Rien ne change en intérieur ni par temps couvert ; sans ciel de pack, le ciel de la carte revient.
+func _apply_pack_sky(we: Node, env: Environment, sky_p: Dictionary) -> void:
+	if env.sky == null or we.get_meta("indoor", false) or int(we.get_meta("weather", 0)) > 0:
+		return
+	var cur := env.sky.sky_material
+	var ours: bool = cur != null and cur.has_meta("pack_sky")
+	var suns := get_tree().get_nodes_in_group("gfx_sun")
+	if sky_p.is_empty():
+		if ours:
+			env.sky.sky_material = we.get_meta("orig_sky")
+			env.sky.radiance_size = int(we.get_meta("orig_radiance", Sky.RADIANCE_SIZE_256))
+			env.fog_light_color = we.get_meta("orig_fog")
+			for sun in suns:
+				sun.light_color = sun.get_meta("orig_color", sun.light_color)
+		return
+	if not ours:
+		we.set_meta("orig_sky", cur)
+		we.set_meta("orig_radiance", int(env.sky.radiance_size))
+		we.set_meta("orig_fog", env.fog_light_color)
+		for sun in suns:
+			sun.set_meta("orig_color", sun.light_color)
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://assets/shaders/pack_sky.gdshader")
+		sm.set_meta("pack_sky", true)
+		env.sky.sky_material = sm
+		env.sky.radiance_size = Sky.RADIANCE_SIZE_32  # le ciel s'anime : on garde l'éclairage du ciel très léger
+		cur = sm
+	var m := cur as ShaderMaterial
+	m.set_shader_parameter("top_color", sky_p.top)
+	m.set_shader_parameter("horizon_color", sky_p.horizon)
+	m.set_shader_parameter("ground_color", sky_p.ground)
+	m.set_shader_parameter("nebula_color", sky_p.nebula_color)
+	m.set_shader_parameter("moon_color", sky_p.moon_color)
+	m.set_shader_parameter("aurora_color", sky_p.aurora_color)
+	for k in ["stars", "shooting", "nebula", "moon", "aurora"]:
+		m.set_shader_parameter(k, float(sky_p[k]))
+	if not we.get_meta("cycle", false):  # le cycle jour/nuit règle déjà brouillard et soleil
+		var fog: Color = sky_p.fog
+		env.fog_light_color = fog if fog.a > 0.0 else we.get_meta("orig_fog")
+		for sun in suns:
+			var tint: Color = sky_p.sun
+			sun.light_color = tint if tint.a > 0.0 else sun.get_meta("orig_color", sun.light_color)
 
 
 ## Rendu avancé (Forward+) en cours ?

@@ -50,7 +50,11 @@ func setup(g, map, start_hour := -1.0) -> void:
 		return
 	_start = start_hour if start_hour >= 0.0 else (NIGHT_START if map.start_night else DAY_START)
 	_length = maxf(60.0, float(g.settings.time_limit) * 60.0)
-	_env = (get_tree().get_first_node_in_group("gfx_env") as WorldEnvironment).environment
+	var we := get_tree().get_first_node_in_group("gfx_env") as WorldEnvironment
+	_env = we.environment
+	if _env.sky != null and _env.sky.sky_material != null and _env.sky.sky_material.has_meta("pack_sky"):
+		_env.sky.sky_material = we.get_meta("orig_sky")  # le cycle repart du ciel de la carte, le pack le remplace ensuite
+		Net.apply_graphics.call_deferred()
 	_sun = get_tree().get_first_node_in_group("gfx_sun") as DirectionalLight3D
 	_weather = map.weather
 	_day_fog_color = _env.fog_light_color

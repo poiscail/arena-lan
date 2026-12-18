@@ -776,6 +776,8 @@ func _build_environment(root: Node3D) -> void:
 	we.environment = env
 	we.add_to_group("gfx_env")
 	we.set_meta("sky_ambient", env.ambient_light_source == Environment.AMBIENT_SOURCE_SKY)
+	we.set_meta("weather", weather)
+	we.set_meta("cycle", cycle)
 	# Brouillard volumétrique (rendu avancé, ultra) : halos des lampes la nuit, poussière dans l'entrepôt
 	if night:
 		we.set_meta("volfog", 0.012)
