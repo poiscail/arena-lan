@@ -198,14 +198,33 @@ static func add_attachments(gun: Node3D, atts: Array) -> void:
 	var L: float = p["L"]
 	var dir: float = p["dir"]
 	var handgun := model.begins_with("q/Pistol") or model.begins_with("q/Revolver")
+	var faces := PackedVector3Array()
+	if atts.has("optic") or atts.has("scope"):
+		faces = _gun_faces(gun)  # avant d'ajouter des accessoires
 	for a in atts:
 		match a:
 			"silencer":
 				var len := L * (0.36 if handgun else 0.24)
 				_part(gun, "Silencer_1", len, p["muzzle"] + Vector3(dir * len * 0.47, 0, 0), dir)
 			"optic":
-				var dot := _red_dot(L * (0.22 if handgun else 0.13), dir)
-				dot.position = p["top"] + Vector3(-dir * L * (0.02 if handgun else 0.06), -L * 0.004, 0)
+				# Posé sur la vraie surface du dessus (calculée sur les triangles : les sommets seuls sont
+				# trop espacés et enfonçaient le viseur dans la culasse des pistolets).
+				var size := L * (0.22 if handgun else 0.13)
+				var box: AABB = p["box"]
+				var xd: float = p["top"].x - dir * L * (0.02 if handgun else 0.06)
+				var base := _top_over(faces, xd - size / 2.0, xd + size / 2.0)
+				if base == -INF:
+					base = p["top"].y
+				var y0 := base - L * 0.004
+				# Rien ne doit dépasser de l'axe de visée (hausse, guidon, poignée de transport) : on rehausse
+				var rear_x := box.position.x if dir > 0.0 else box.end.x
+				var muzzle_x := box.end.x if dir > 0.0 else box.position.x
+				var obstacle := maxf(_top_over(faces, rear_x, xd - dir * size / 2.0), _top_over(faces, xd + dir * size / 2.0, muzzle_x))
+				var lift := 0.0
+				if obstacle != -INF:
+					lift = clampf(obstacle - (y0 + size * 0.5) + L * 0.01, 0.0, L * 0.1)
+				var dot := _red_dot(size, dir, lift)
+				dot.position = Vector3(xd, y0 + lift, p["top"].z)
 				gun.add_child(dot)
 			"grip":
 				var part := _part(gun, "Grip", L * 0.14, Vector3.ZERO, dir, true)
@@ -215,7 +234,11 @@ static func add_attachments(gun: Node3D, atts: Array) -> void:
 				var len := L * 0.42
 				var part := _part(gun, "Scope_1", len, Vector3.ZERO, dir)
 				var h: float = part.get_meta("height")
-				part.position = p["top"] + Vector3(-dir * L * 0.05, h * 0.5 + L * 0.01, 0)
+				var xs: float = p["top"].x - dir * L * 0.05
+				var sbase := _top_over(faces, xs - len / 2.0, xs + len / 2.0)
+				if sbase == -INF:
+					sbase = p["top"].y
+				part.position = Vector3(xs, sbase + h * 0.5 + L * 0.004, p["top"].z)
 			"bayonet":
 				var len := L * 0.24
 				var m: Vector3 = p["muzzle"]
@@ -352,7 +375,7 @@ static func _measure_mag(gun: Node3D, hint: Array, box: AABB) -> Dictionary:
 
 ## Viseur point rouge fabriqué ici (le pack n'en a pas) : socle, tube octogonal ouvert,
 ## verre teinté et point rouge lumineux. Le nœud « SightPoint » marque l'axe de visée.
-static func _red_dot(size: float, dir: float) -> Node3D:
+static func _red_dot(size: float, dir: float, riser := 0.0) -> Node3D:
 	var wrap := Node3D.new()
 	if dir < 0.0:
 		wrap.rotation.y = PI
@@ -362,6 +385,8 @@ static func _red_dot(size: float, dir: float) -> Node3D:
 	var r := size * 0.3  # rayon du tube
 	var mount_h := size * 0.2
 	_box(wrap, Vector3(size * 0.75, mount_h, r * 1.3), Vector3(0, mount_h / 2.0, 0), dark)
+	if riser > 0.0:  # rehausse entre l'arme et le viseur
+		_box(wrap, Vector3(size * 0.6, riser + size * 0.05, r * 1.3), Vector3(0, (size * 0.05 - riser) / 2.0, 0), dark)
 	_box(wrap, Vector3(size * 0.9, mount_h * 0.35, r * 1.6), Vector3(0, mount_h * 0.17, 0), dark)
 	var cy := mount_h + r
 	var plank := 2.0 * r * tan(PI / 8.0) * 1.1
@@ -557,6 +582,33 @@ static func add_trinkets(gun: Node3D, c: Dictionary) -> void:
 			m.set_meta("attachment", true)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gun.add_child(hang)
+
+
+## Hauteur du dessus de l'arme en x (silhouette de côté, sur les triangles), ou -INF s'il n'y a rien.
+static func _top_y(faces: PackedVector3Array, x: float) -> float:
+	var best := -INF
+	for i in range(0, faces.size() - 2, 3):
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		if x < minf(a.x, minf(b.x, c.x)) or x > maxf(a.x, maxf(b.x, c.x)):
+			continue
+		for e in 3:
+			var u := a if e == 0 else (b if e == 1 else c)
+			var w := b if e == 0 else (c if e == 1 else a)
+			if (u.x - x) * (w.x - x) <= 0.0 and u.x != w.x:
+				best = maxf(best, u.y + (w.y - u.y) * (x - u.x) / (w.x - u.x))
+	return best
+
+
+## Point le plus haut de l'arme entre x0 et x1 (dans n'importe quel ordre).
+static func _top_over(faces: PackedVector3Array, x0: float, x1: float) -> float:
+	var best := -INF
+	var lo := minf(x0, x1)
+	var hi := maxf(x0, x1)
+	for k in 9:
+		best = maxf(best, _top_y(faces, lerpf(lo, hi, k / 8.0)))
+	return best
 
 
 ## Triangles du modèle d'arme (sans les accessoires), dans le repère de « gun ».
