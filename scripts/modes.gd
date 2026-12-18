@@ -721,7 +721,7 @@ func _next_zone_phase() -> void:
 
 
 func Map_HALF() -> float:
-	return 30.0
+	return game.map.half if game != null and game.map != null else 30.0
 
 
 func _update_br(delta: float) -> void:

@@ -140,7 +140,7 @@ func _build_puddles(map) -> void:
 	for i in 200:
 		if placed >= 18:
 			break
-		var p := Vector3(_rng.randf_range(-MapScript.HALF + 2, MapScript.HALF - 2), 0, _rng.randf_range(-MapScript.HALF + 2, MapScript.HALF - 2))
+		var p := Vector3(_rng.randf_range(-map.half + 2, map.half - 2), 0, _rng.randf_range(-map.half + 2, map.half - 2))
 		var s := Vector2(_rng.randf_range(1.6, 4.2), _rng.randf_range(1.2, 3.0))
 		if not map.is_clear(p) or (forest and absf(p.z) < 3.5):
 			continue
@@ -202,7 +202,7 @@ func _build_snow_cover(map) -> void:
 	mat.shader = load("res://assets/shaders/snow.gdshader")
 	_cover_mat = mat
 	if map.layout == 4:
-		var east: float = MapScript.HALF + 3.0
+		var east: float = map.half + 3.0
 		pm.size = Vector2(east + 70.0, 140.0)
 		m.position = Vector3((east - 70.0) / 2.0, 0.045, 0)
 	else:

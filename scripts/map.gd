@@ -3,6 +3,7 @@ extends RefCounted
 ## les points d'apparition, les trousses de soin et le graphe de navigation des bots.
 
 const Models := preload("res://scripts/models.gd")
+const MapGlb := preload("res://scripts/map_glb.gd")
 
 const HALF := 30.0
 const WALL_HEIGHT := 6.0
@@ -220,6 +221,11 @@ const PORT_BARRELS := [[-16, 0], [16, 0], [-5, -18], [5, 18], [-26, 10], [26, -1
 const PORT_BONUS := [["armor", -27, -2], ["armor", 27, 2], ["ammo", -14, -14], ["ammo", 14, 14],
 		["damage", -4, -7], ["damage", 4, 7]]
 
+# Cartes modélisées dans Blender, une par disposition (voir assets/maps/LISEZMOI.md). Si le fichier est absent,
+# la carte construite par code est utilisée : on peut donc remplacer les cartes une par une.
+const LAYOUT_FILES := ["res://assets/maps/base.glb", "res://assets/maps/ville.glb", "res://assets/maps/entrepot.glb",
+		"res://assets/maps/foret.glb", "res://assets/maps/port.glb"]
+
 # Disposition (0 base militaire, 1 ville, 2 entrepôt, 3 forêt, 4 port) et nuit, pour chaque carte de Data.MAPS
 const MAP_LAYOUT := [0, 1, 2, 0, 1, 3, 4]
 const MAP_NIGHT := [false, false, false, true, true, false, false]
@@ -245,6 +251,14 @@ var bonus_points := []  # [type, Vector3]
 var nav_points := []
 var astar := AStar3D.new()
 
+var half := HALF          # demi-côté de la zone de jeu (carte .glb : variable)
+var glb := false          # carte chargée depuis un .glb modélisé dans Blender
+var bounds := Rect2(-HALF, -HALF, HALF * 2.0, HALF * 2.0)
+var bounds_top := 40.0
+var nav_step := NAV_STEP
+var _space: PhysicsDirectSpaceState3D  # carte .glb : requêtes de collision pour les bots
+var _cells := {}                       # carte .glb : cellule Vector2i -> identifiants de points de navigation
+var _cell_origin := Vector2.ZERO
 var _obstacles := []  # [centre Vector2(x, z), demi-taille Vector2]
 var _checker: ImageTexture
 
@@ -265,6 +279,14 @@ func build(root: Node3D, with_nav: bool, map_index := 0, weather_kind := 0, day_
 	var port := layout == 4
 	_build_environment(root)
 	_checker = _make_checker()
+
+	if ResourceLoader.exists(LAYOUT_FILES[layout]):
+		if MapGlb.load_into(self, root, LAYOUT_FILES[layout]):
+			glb = true
+			if with_nav:
+				MapGlb.build_nav(self, root)
+			return
+		push_error("[carte] %s inutilisable : carte construite par code à la place" % LAYOUT_FILES[layout])
 
 	# Sol : béton (texture Poly Haven) dans l'arène, terrain autour
 	_box(root, Vector3(0, -0.52, 0), Vector3(140, 1, 140), Color(0.5, 0.48, 0.42), false, not wh)
@@ -440,10 +462,22 @@ func find_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 
 
 func random_point() -> Vector3:
+	if nav_points.is_empty():
+		return ffa_spawns.pick_random()  # carte .glb : navigation pas encore calculée
 	return nav_points.pick_random()
 
 
 func is_clear(p: Vector3) -> bool:
+	if glb:
+		if _cells.is_empty():
+			return true
+		var key := Vector2i(floori((p.x - _cell_origin.x) / nav_step), floori((p.z - _cell_origin.y) / nav_step))
+		if not _cells.has(key):
+			return false
+		for id in _cells[key]:
+			if absf(astar.get_point_position(id).y - p.y) < 1.5:
+				return true
+		return false
 	for o in _obstacles:
 		if absf(p.x - o[0].x) < o[1].x + NAV_RADIUS and absf(p.z - o[0].y) < o[1].y + NAV_RADIUS:
 			return false
@@ -451,6 +485,8 @@ func is_clear(p: Vector3) -> bool:
 
 
 func segment_clear(a: Vector3, b: Vector3) -> bool:
+	if glb:
+		return _space == null or MapGlb.segment_free(_space, a, b)
 	var steps := maxi(1, ceili(a.distance_to(b) / 0.5))
 	for i in steps + 1:
 		if not is_clear(a.lerp(b, float(i) / steps)):
