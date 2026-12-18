@@ -99,6 +99,7 @@ func vehicle_add(id: String, model: String, pos: Vector3, yaw: float) -> void:
 	body.add_child(label)
 	var engine := AudioStreamPlayer3D.new()
 	engine.stream = _engine()
+	engine.bus = Net.BUS_EFFECTS
 	engine.max_distance = 45.0
 	engine.volume_db = -8.0
 	body.add_child(engine)

@@ -62,7 +62,14 @@ var gfx := {
 	"fx": 2,             # qualité des effets : 0 bas, 1 moyen, 2 élevé, 3 ultra
 	"renderer": 0,       # 0 standard (compatibilité), 1 avancé (Forward+, au prochain lancement)
 	"killcam": true,     # rejoue sa mort vue par le tueur
+	"lights": true,      # lampes (lampadaires, plafonniers) : les couper donne beaucoup d'images en plus
+	"particles": true,   # pluie, neige et éclaboussures
 }
+
+# Volumes en % : général, effets (tirs, pas, explosions) et ambiance (vent, pluie)
+var audio := {"master": 100, "effects": 100, "ambient": 100}
+const BUS_EFFECTS := &"Effets"
+const BUS_AMBIENT := &"Ambiance"
 
 
 func _ready() -> void:
@@ -71,7 +78,9 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_on_connected_fail)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	_setup_inputs()
+	_setup_audio()
 	load_options()
+	apply_audio()
 	apply_graphics()
 
 
@@ -83,6 +92,8 @@ func load_options() -> void:
 		return
 	for k in gfx:
 		gfx[k] = cfg.get_value("graphics", k, gfx[k])
+	for k in audio:
+		audio[k] = clampi(int(cfg.get_value("audio", k, audio[k])), 0, 100)
 	mouse_sensitivity = cfg.get_value("controls", "sensitivity", mouse_sensitivity)
 	if cfg.has_section("keys"):
 		for a in cfg.get_section_keys("keys"):
@@ -106,6 +117,8 @@ func save_options() -> void:
 	var cfg := ConfigFile.new()
 	for k in gfx:
 		cfg.set_value("graphics", k, gfx[k])
+	for k in audio:
+		cfg.set_value("audio", k, audio[k])
 	cfg.set_value("controls", "sensitivity", mouse_sensitivity)
 	for a in bindings:
 		cfg.set_value("keys", a, bindings[a])
@@ -134,6 +147,33 @@ func add_weapon_kill(wi: int) -> int:
 	return -1
 
 
+## Crée les canaux « Effets » et « Ambiance » (envoyés vers le canal général).
+func _setup_audio() -> void:
+	for bus_name in [BUS_EFFECTS, BUS_AMBIENT]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			AudioServer.add_bus()
+			var idx := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, &"Master")
+
+
+func set_audio(key: String, value: int) -> void:
+	audio[key] = clampi(value, 0, 100)
+	apply_audio()
+	save_options()
+
+
+func apply_audio() -> void:
+	var names := {"master": &"Master", "effects": BUS_EFFECTS, "ambient": BUS_AMBIENT}
+	for k in names:
+		var idx := AudioServer.get_bus_index(names[k])
+		if idx == -1:
+			continue
+		var v: int = int(audio[k])
+		AudioServer.set_bus_mute(idx, v <= 0)
+		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(v, 1) / 100.0))
+
+
 func set_gfx(key: String, value) -> void:
 	gfx[key] = value
 	apply_graphics()
@@ -159,6 +199,8 @@ func apply_graphics() -> void:
 		sun.shadow_enabled = q > 0
 		sun.directional_shadow_max_distance = SHADOW_DISTANCES[q]
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q == 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	for lamp in get_tree().get_nodes_in_group("gfx_lamps"):
+		lamp.light_cull_mask = 0xFFFFFFFF if gfx.lights else 0
 	var fx := clampi(int(gfx.get("fx", 2)), 0, 3)
 	var adv := is_advanced()
 	for sun in get_tree().get_nodes_in_group("gfx_sun"):

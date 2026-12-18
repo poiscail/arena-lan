@@ -56,6 +56,7 @@ func setup(g, map, seed: int) -> void:
 		_build_flash()
 	var amb := AudioStreamPlayer.new()
 	amb.stream = _ambience_loop()
+	amb.bus = Net.BUS_AMBIENT
 	amb.volume_db = [0.0, -9.0, -6.0, -16.0, -18.0][kind]
 	amb.autoplay = true
 	add_child(amb)
@@ -92,6 +93,10 @@ func _update_amount() -> void:
 		return
 	var fx := clampi(int(Net.gfx.get("fx", 2)), 0, 3)
 	var n: int = AMOUNTS[kind][fx]
+	var show_fx: bool = bool(Net.gfx.get("particles", true))
+	_fall.visible = show_fx
+	if _splash != null:
+		_splash.visible = show_fx
 	if _fall.amount != n:
 		_fall.amount = n
 	if _splash != null and _splash.amount != n / 4:
@@ -304,6 +309,7 @@ func _strike(angle: float, dist: float) -> void:
 	get_tree().create_timer(delay).timeout.connect(func() -> void:
 		var p := AudioStreamPlayer.new()
 		p.stream = _thunder
+		p.bus = Net.BUS_EFFECTS
 		p.volume_db = vol
 		p.pitch_scale = randf_range(0.8, 1.1)
 		add_child(p)

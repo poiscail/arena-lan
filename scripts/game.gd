@@ -1082,6 +1082,7 @@ func play_shot_sound(weapon: int, pos: Vector3, local: bool, silenced := false) 
 	if local:
 		var p2 := AudioStreamPlayer.new()
 		p2.stream = _sounds[int(Data.WEAPONS[weapon].sound)]
+		p2.bus = Net.BUS_EFFECTS
 		p2.volume_db = -8.0
 		add_child(p2)
 		p2.play()
@@ -1089,6 +1090,7 @@ func play_shot_sound(weapon: int, pos: Vector3, local: bool, silenced := false) 
 	else:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.stream = _sounds[int(Data.WEAPONS[weapon].sound)]
+		p3.bus = Net.BUS_EFFECTS
 		p3.unit_size = 12.0
 		p3.max_distance = 150.0
 		p3.volume_db = -2.0

@@ -65,6 +65,7 @@ func play(name: String, pos = null, volume_db := 0.0, pitch_var := 0.06, max_dis
 	if pos == null:
 		var p2 := AudioStreamPlayer.new()
 		p2.stream = s
+		p2.bus = Net.BUS_EFFECTS
 		p2.volume_db = volume_db
 		p2.pitch_scale = pitch + randf_range(-pitch_var, pitch_var)
 		add_child(p2)
@@ -74,6 +75,7 @@ func play(name: String, pos = null, volume_db := 0.0, pitch_var := 0.06, max_dis
 	else:
 		var p3 := AudioStreamPlayer3D.new()
 		p3.stream = s
+		p3.bus = Net.BUS_EFFECTS
 		p3.volume_db = volume_db
 		p3.unit_size = 10.0
 		p3.max_distance = max_dist

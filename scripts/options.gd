@@ -7,10 +7,11 @@ signal closed
 const UiTheme := preload("res://scripts/ui_theme.gd")
 
 const PRESETS := {
-	"Basse": {"shadows": 0, "msaa": 0, "scale": 70, "fog": false, "view": 0, "post": false, "fx": 0},
-	"Moyenne": {"shadows": 1, "msaa": 0, "scale": 100, "fog": true, "view": 1, "post": true, "fx": 1},
-	"Haute": {"shadows": 2, "msaa": 1, "scale": 100, "fog": true, "view": 1, "fx": 2},
-	"Ultra": {"shadows": 3, "msaa": 2, "scale": 100, "fog": true, "view": 2, "fx": 3},
+	"Minimum": {"shadows": 0, "msaa": 0, "scale": 60, "fog": false, "view": 0, "post": false, "fx": 0, "lights": false, "particles": false},
+	"Basse": {"shadows": 0, "msaa": 0, "scale": 70, "fog": false, "view": 0, "post": false, "fx": 0, "lights": true, "particles": false},
+	"Moyenne": {"shadows": 1, "msaa": 0, "scale": 100, "fog": true, "view": 1, "post": true, "fx": 1, "lights": true, "particles": true},
+	"Haute": {"shadows": 2, "msaa": 1, "scale": 100, "fog": true, "view": 1, "post": true, "fx": 2, "lights": true, "particles": true},
+	"Ultra": {"shadows": 3, "msaa": 2, "scale": 100, "fog": true, "view": 2, "post": true, "fx": 3, "lights": true, "particles": true},
 }
 
 var _controls := {}
@@ -52,6 +53,7 @@ func _ready() -> void:
 	gv.name = "Graphismes"
 	gv.add_theme_constant_override("separation", 12)
 	tabs.add_child(gv)
+	_build_sound(tabs)
 	_build_keys(tabs)
 
 	var presets := HBoxContainer.new()
@@ -88,6 +90,8 @@ func _ready() -> void:
 	_option(grid, "fps_limit", "Limite d'images", fps_names)
 	_check(grid, "show_fps", "Afficher les IPS")
 	_check(grid, "post", "Effets d'écran (couleurs, vignette)")
+	_check(grid, "lights", "Lampes et lumières")
+	_check(grid, "particles", "Pluie, neige et particules")
 	_check(grid, "killcam", "Kill-cam (revoir sa mort)")
 	_option(grid, "fx", "Qualité des effets", ["Basse", "Moyenne (halos)", "Élevée", "Ultra"])
 	_renderer_row(grid)
@@ -127,6 +131,31 @@ func _apply_preset(name: String) -> void:
 		Net.gfx[k] = PRESETS[name][k]
 	Net.set_gfx("shadows", Net.gfx.shadows)
 	_refresh()
+
+
+# --- Son ------------------------------------------------------------------------------------
+
+func _build_sound(tabs: TabContainer) -> void:
+	var sv := VBoxContainer.new()
+	sv.name = "Son"
+	sv.add_theme_constant_override("separation", 12)
+	tabs.add_child(sv)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 12)
+	sv.add_child(grid)
+	for row in [["master", "Volume général"], ["effects", "Effets (tirs, pas, explosions)"], ["ambient", "Ambiance (vent, pluie)"]]:
+		grid.add_child(_dim_label(row[1]))
+		var s := _slider_box(0, 100, 5, "%d %%")
+		s[0].value = Net.audio[row[0]]
+		s[0].value_changed.emit(s[0].value)
+		var key: String = row[0]
+		s[0].value_changed.connect(func(val: float) -> void: Net.set_audio(key, int(val)))
+		grid.add_child(s[1])
+	var hint := _dim_label("À 0 %, le canal est coupé.")
+	hint.add_theme_font_size_override("font_size", 14)
+	sv.add_child(hint)
 
 
 func _refresh() -> void:

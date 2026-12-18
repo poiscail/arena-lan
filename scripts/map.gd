@@ -725,6 +725,8 @@ func _build_night_lights(root: Node3D, lamps: Array) -> void:
 		l.light_energy = 2.2
 		l.omni_range = 16.0
 		l.omni_attenuation = 1.3
+		l.add_to_group("gfx_lamps")
+		l.light_cull_mask = 0xFFFFFFFF if Net.gfx.lights else 0
 		l.position = Vector3(p[0], p[1] - 0.3, p[2])
 		root.add_child(l)
 		lamp_lights.append(l)
