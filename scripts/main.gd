@@ -670,6 +670,10 @@ func _apply_cmdline() -> void:
 		# Test : pack graphique pour cette partie seulement (non enregistré)
 		Net.gfx["pack"] = opts["pack"]
 		Net.apply_graphics()
+	if opts.has("exposure"):
+		# Test : exposition (%) pour ce lancement seulement (non enregistrée)
+		Net.gfx["exposure"] = int(opts["exposure"])
+		Net.apply_graphics()
 	if opts.has("port"):
 		_port_spin.value = int(opts["port"])
 	if opts.has("name"):
@@ -1002,6 +1006,40 @@ func _apply_cmdline() -> void:
 		get_tree().create_timer(float(opts["barrel"])).timeout.connect(_test_barrel)
 	if opts.has("fire"):
 		get_tree().create_timer(float(opts["fire"])).timeout.connect(_test_fire)
+	if opts.has("boom"):
+		# Test effets : explosion au sol à 7 m devant le joueur local
+		get_tree().create_timer(float(opts["boom"])).timeout.connect(func() -> void:
+			var c = game.local_char
+			game.spawn_explosion(c.position - c.transform.basis.z * 7.0 + Vector3(0, 0.3, 0), float(Data.GRENADE.splash)))
+	if opts.has("exposure-at"):
+		# Test : change l'exposition en cours de partie (« 3.5:50 » = 50 % à 3,5 s), pour comparer avant / après
+		var parts := String(opts["exposure-at"]).split(":")
+		get_tree().create_timer(float(parts[0])).timeout.connect(func() -> void:
+			Net.gfx["exposure"] = int(parts[1])
+			Net.apply_graphics())
+	if opts.has("smoke"):
+		# Test effets : nuage de fumigène à 8 m devant le joueur local
+		get_tree().create_timer(float(opts["smoke"])).timeout.connect(func() -> void:
+			var c = game.local_char
+			game.items._spawn_smoke(c.position - c.transform.basis.z * 8.0))
+	if opts.has("burst"):
+		# Test effets : rafale de 12 balles vers le sol devant le joueur local (impacts, flash, douilles)
+		get_tree().create_timer(float(opts["burst"])).timeout.connect(func() -> void:
+			var c = game.local_char
+			for i in 12:
+				if game == null:
+					return
+				var dir: Vector3 = (-c.camera.global_transform.basis.z + Vector3(randf_range(-0.04, 0.04), -0.3, 0)).normalized()
+				game.local_fire(c, c.weapon, c.camera.global_position, PackedVector3Array([dir]))
+				await get_tree().create_timer(0.09).timeout)
+	if opts.has("shots"):
+		# Test : captures d'écran à plusieurs instants (« 3.0,3.1,3.4 »), nommées <screenshot>_1.png, _2.png...
+		var base := String(opts.get("screenshot", "user://shot.png")).trim_suffix(".png")
+		var n := 0
+		for t in String(opts["shots"]).split(",", false):
+			n += 1
+			get_tree().create_timer(float(t)).timeout.connect(func() -> void:
+				get_viewport().get_texture().get_image().save_png("%s_%d.png" % [base, n]))
 	if opts.has("quit-after"):
 		get_tree().create_timer(float(opts["quit-after"])).timeout.connect(_quit.bind(opts.get("screenshot", "")))
 

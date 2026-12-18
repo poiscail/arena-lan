@@ -83,6 +83,7 @@ func _ready() -> void:
 	_option(grid, "view", "Distance de vue", ["Courte", "Moyenne", "Longue"])
 	_check(grid, "fog", "Brouillard")
 	_slider(grid, "brightness", "Luminosité", 60, 150, 5, "%d %%")
+	_slider(grid, "exposure", "Exposition (lumière des cartes)", 40, 150, 5, "%d %%")
 	_slider(grid, "fov", "Champ de vision", 65, 110, 1, "%d°")
 	_check(grid, "fullscreen", "Plein écran")
 	_check(grid, "vsync", "Synchro verticale")

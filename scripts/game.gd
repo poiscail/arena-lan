@@ -242,7 +242,7 @@ func local_fire(c, weapon: int, origin: Vector3, dirs: PackedVector3Array) -> vo
 				sfx.play_random("impactGeneric_light", 3, hit.position, -14.0)
 	play_shot_sound(weapon, muzzle, true, silenced)
 	if not silenced:
-		sfx.muzzle_flash(muzzle, int(w.pellets) > 1 or float(w.splash) > 0.0, true)
+		sfx.muzzle_flash(muzzle, int(w.pellets) > 1 or float(w.splash) > 0.0, true, -c.camera.global_transform.basis.z)
 	if float(w.splash) == 0.0:
 		var b: Basis = c.camera.global_transform.basis
 		sfx.eject_shell(muzzle - b.z * -0.25 + b.x * 0.05, b.x, int(w.pellets) > 1)
@@ -970,11 +970,18 @@ func shot_fx(shooter_id: String, weapon: int, ends: PackedVector3Array) -> void:
 		if splash > 0.0 and hit_something:
 			spawn_explosion(e, splash)
 		elif hit_something and from.distance_to(e) < 60.0:
-			sfx.bullet_impact(e, Vector3.ZERO, false)
+			# Normale de la surface touchée (pour le trou de balle), par un court rayon autour du point d'arrivée
+			var d := (e - from).normalized()
+			var hit := _ray(e - d * 0.3, e + d * 0.3, [s.get_rid()] as Array[RID], 3)
+			if hit.is_empty():
+				sfx.bullet_impact(e, Vector3.ZERO, false)
+			else:
+				sfx.bullet_impact(hit.position, hit.normal, hit.collider is CharacterScript)
 	var silenced: bool = s.custom(weapon)["att"].has("silencer")
 	play_shot_sound(weapon, from, false, silenced)
 	if not silenced:
-		sfx.muzzle_flash(from, int(Data.WEAPONS[weapon].pellets) > 1 or splash > 0.0)
+		var aim := (ends[0] - from).normalized() if ends.size() > 0 else Vector3.ZERO
+		sfx.muzzle_flash(from, int(Data.WEAPONS[weapon].pellets) > 1 or splash > 0.0, false, aim)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1101,66 +1108,10 @@ func play_shot_sound(weapon: int, pos: Vector3, local: bool, silenced := false) 
 	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
 
 
-## Boule de feu qui grossit et s'efface, avec un flash de lumière et le bruit de l'explosion.
+## Explosion : effets visuels (sfx.explosion), bruit et tremblement de caméra.
 func spawn_explosion(pos: Vector3, radius: float) -> void:
-	var m := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.5
-	sm.height = 1.0
-	m.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.55, 0.15, 0.9)
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
-	m.global_position = pos
-	m.scale = Vector3.ONE * 0.3
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.6, 0.25)
-	light.light_energy = 6.0
-	light.omni_range = radius * 2.5
-	m.add_child(light)
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(m, "scale", Vector3.ONE * radius * 1.6, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.45)
-	tw.tween_property(light, "light_energy", 0.0, 0.4)
-	tw.chain().tween_callback(m.queue_free)
+	sfx.explosion(pos, radius)
 	play_shot_sound(9, pos, false)
-	# Fumée et débris
-	var smoke := CPUParticles3D.new()
-	smoke.one_shot = true
-	smoke.emitting = true
-	smoke.amount = 14
-	smoke.lifetime = 1.6
-	smoke.explosiveness = 0.9
-	smoke.direction = Vector3.UP
-	smoke.spread = 70.0
-	smoke.initial_velocity_min = 1.5
-	smoke.initial_velocity_max = 4.0
-	smoke.gravity = Vector3(0, 0.6, 0)
-	smoke.damping_min = 2.0
-	smoke.damping_max = 3.0
-	smoke.scale_amount_min = 1.5
-	smoke.scale_amount_max = 3.0
-	var sm2 := SphereMesh.new()
-	sm2.radius = 0.35
-	sm2.height = 0.7
-	var smat := StandardMaterial3D.new()
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.albedo_color = Color(0.25, 0.23, 0.22, 0.55)
-	smat.vertex_color_use_as_albedo = true
-	sm2.material = smat
-	smoke.mesh = sm2
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 0.9))
-	ramp.set_color(1, Color(1, 1, 1, 0.0))
-	smoke.color_ramp = ramp
-	add_child(smoke)
-	smoke.global_position = pos
-	get_tree().create_timer(2.0).timeout.connect(smoke.queue_free)
 	# Tremblement de caméra selon la distance
 	if local_char != null and local_char.alive:
 		var d: float = local_char.global_position.distance_to(pos)

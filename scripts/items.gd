@@ -542,23 +542,18 @@ func _spawn_smoke(pos: Vector3) -> void:
 	var root := Node3D.new()
 	add_child(root)
 	root.global_position = pos
-	for i in 14:
+	# Bouffées face caméra aux bords doux (plus nombreuses que les anciennes sphères pour rester opaque)
+	for i in 26:
 		var puff := MeshInstance3D.new()
-		var sm := SphereMesh.new()
+		var qm := QuadMesh.new()
 		var r := randf_range(1.3, 2.2)
-		sm.radius = r
-		sm.height = r * 1.6
-		puff.mesh = sm
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(0.82, 0.84, 0.86, 0.85)
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		puff.material_override = mat
+		qm.size = Vector2(r, r) * 2.4
+		puff.mesh = qm
+		puff.material_override = game.sfx.smoke_puff_mat()
 		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var a := randf() * TAU
 		var d := randf() * (SMOKE_RADIUS - 1.5)
-		puff.position = Vector3(cos(a) * d, r * 0.6 + randf() * 1.2, sin(a) * d)
+		puff.position = Vector3(cos(a) * d, r * 0.6 + randf() * 1.6, sin(a) * d)
 		root.add_child(puff)
 	_smokes.append({"pos": pos, "node": root, "t": SMOKE_TIME})
 

@@ -54,6 +54,7 @@ var gfx := {
 	"fog": true,
 	"view": 1,           # distance de vue : 0 courte, 1 moyenne, 2 longue
 	"brightness": 100,   # %
+	"exposure": 100,     # % : quantité de lumière captée (baisser si la carte est trop éclatante)
 	"fov": 80,
 	"fullscreen": false,
 	"vsync": true,
@@ -218,7 +219,7 @@ func apply_graphics() -> void:
 		if not we.has_meta("base_exposure"):
 			we.set_meta("base_exposure", env.tonemap_exposure)
 		var pack := Packs.get_pack(str(gfx.pack))
-		env.tonemap_exposure = float(we.get_meta("base_exposure")) * float(pack.exposure)
+		env.tonemap_exposure = float(we.get_meta("base_exposure")) * float(pack.exposure) * clampf(float(gfx.get("exposure", 100)) / 100.0, 0.4, 1.5)
 		_apply_pack_sky(we, env, pack.sky)
 		if we.get_meta("sky_ambient", false):
 			# Le rendu standard donne une lumière ambiante du ciel trop bleue : on la mélange à un gris neutre
