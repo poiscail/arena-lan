@@ -46,6 +46,8 @@ var _announce: Label
 var _announce_t := 0.0
 var _radar: Control
 var radar_t := 0.0
+var _radar_drawn := false   # le calque radar a été dessiné à l'image précédente
+var _ui_cache := {}          # dernières valeurs appliquées (évite de redessiner l'interface à chaque image)
 var chat_open := false
 var _chat_box: VBoxContainer
 var _chat_edit: LineEdit
@@ -687,25 +689,27 @@ func _process(delta: float) -> void:
 		_buffs.text = "   ·   ".join(b)
 		_buffs.visible = c.alive
 		var hp_col := Color(0.35, 0.9, 0.5) if c.hp > 60 else (Color(1, 0.75, 0.25) if c.hp > 30 else Color(1, 0.3, 0.25))
-		_hp_fill.bg_color = hp_col
-		_hp_value.add_theme_color_override("font_color", hp_col if c.hp <= 30 else Color.WHITE)
+		if _ui_cache.get(&"hp_fill") != hp_col:
+			_ui_cache[&"hp_fill"] = hp_col
+			_hp_fill.bg_color = hp_col
+		_font_color(_hp_value, hp_col if c.hp <= 30 else Color.WHITE)
 		var w: Dictionary = c.wstats(c.weapon)
 		_weapon_name.text = String(w.name).to_upper()
 		_ammo_value.text = str(c.ammo[c.weapon])
 		_ammo_max.text = " / %d" % w.mag
 		_reload_label.text = "RECHARGEMENT  " if c.reloading > 0.0 else ""
-		_ammo_value.add_theme_color_override("font_color", Color(1, 0.35, 0.3) if c.ammo[c.weapon] <= w.mag / 4 else Color.WHITE)
+		_font_color(_ammo_value, Color(1, 0.35, 0.3) if c.ammo[c.weapon] <= w.mag / 4 else Color.WHITE)
 		for i in _slots.size():
 			_slots[i].visible = i < c.loadout.size()
 			if i >= c.loadout.size():
 				continue
 			_slots[i].text = "%d  %s" % [i + 1, String(Data.WEAPONS[c.loadout[i]].name).to_upper()]
-			_slots[i].add_theme_color_override("font_color", UiTheme.ACCENT if i == c.slot else Color(1, 1, 1, 0.35))
+			_font_color(_slots[i], UiTheme.ACCENT if i == c.slot else Color(1, 1, 1, 0.35))
 		_scope.visible = c.zoomed and c.alive and not c.wstats(c.weapon).get("optic", false)
 		_bottom.visible = c.alive and not c.zoomed and not game.match_over
 	var t := int(ceil(game.time_left))
 	_timer.text = "%d:%02d" % [t / 60, t % 60]
-	_timer.add_theme_color_override("font_color", Color(1, 0.4, 0.3) if t <= 30 else Color.WHITE)
+	_font_color(_timer, Color(1, 0.4, 0.3) if t <= 30 else Color.WHITE)
 	_update_scores_top()
 	_board.visible = game.match_over or Input.is_action_pressed("scoreboard")
 	_big.text = game.end_text if game.match_over else ""
@@ -724,19 +728,28 @@ func _process(delta: float) -> void:
 			_center.text = ""
 	_center_box.visible = _center.text != ""
 	# En spectateur, le message descend en bas de l'écran pour ne pas cacher la vue
+	var place_mode := 0
 	if game.killcam != null and game.killcam.active:
-		_place(_center_box, 0.5, 1, 0.5, 1, -260, -240, 260, -150)
+		place_mode = 1
 	elif game.spectator != null and game.spectator.active:
-		_place(_center_box, 0.5, 1, 0.5, 1, -260, -160, 260, -76)
-	else:
-		_place(_center_box, 0.5, 0.5, 0.5, 0.5, -260, 70, 260, 120)
+		place_mode = 2
+	if _ui_cache.get(&"place") != place_mode:
+		_ui_cache[&"place"] = place_mode
+		match place_mode:
+			1:
+				_place(_center_box, 0.5, 1, 0.5, 1, -260, -240, 260, -150)
+			2:
+				_place(_center_box, 0.5, 1, 0.5, 1, -260, -160, 260, -76)
+			_:
+				_place(_center_box, 0.5, 0.5, 0.5, 0.5, -260, 70, 260, 120)
 
 	_hit_t = maxf(0.0, _hit_t - delta)
 	_heal_t = maxf(0.0, _heal_t - delta)
 	_heal_label.visible = _heal_t > 0.0
-	_heal_label.modulate.a = minf(1.0, _heal_t * 2.0)
-	_heal_label.offset_top = -90.0 - (1.2 - _heal_t) * 30.0
-	_heal_label.offset_bottom = _heal_label.offset_top + 40.0
+	if _heal_label.visible:
+		_heal_label.modulate.a = minf(1.0, _heal_t * 2.0)
+		_heal_label.offset_top = -90.0 - (1.2 - _heal_t) * 30.0
+		_heal_label.offset_bottom = _heal_label.offset_top + 40.0
 	_damage_a = move_toward(_damage_a, 0.0, delta * 1.6)
 	var low := 0.0
 	if c != null and c.alive and c.hp <= 30:
@@ -747,7 +760,10 @@ func _process(delta: float) -> void:
 		(_post.material as ShaderMaterial).set_shader_parameter("damage", clampf(_damage_a * 1.5, 0.0, 1.0))
 	_crosshair.queue_redraw()
 	radar_t = maxf(0.0, radar_t - delta)
-	_radar.queue_redraw()
+	var radar_on := radar_t > 0.0 or not _pings.is_empty() or not _dmg_numbers.is_empty()
+	if radar_on or _radar_drawn:
+		_radar.queue_redraw()
+	_radar_drawn = radar_on
 	_spec_label.text = game.spectator.info_text() if game.spectator != null and game.spectator.active and not game.match_over else ""
 	for i in range(_dmg_numbers.size() - 1, -1, -1):
 		_dmg_numbers[i]["t"] -= delta
@@ -865,6 +881,15 @@ func _update_inspect(c) -> void:
 [color=#%s]%s · %s[/color]
 %d éliminations avec cette arme%s%s" % [
 		Data.esc(Data.WEAPONS[wi].name), rar["color"].to_html(false), Data.esc(cm["name"]), rar["name"], k, next, att_txt]
+
+
+## Couleur de texte appliquée seulement si elle change (un remplacement de thème force un redessin).
+func _font_color(ctrl: Control, col: Color) -> void:
+	var key := ctrl.get_instance_id()
+	if _ui_cache.get(key) == col:
+		return
+	_ui_cache[key] = col
+	ctrl.add_theme_color_override("font_color", col)
 
 
 func _place(c: Control, al: float, at: float, ar: float, ab: float, ol := 0.0, ot := 0.0, o_r := 0.0, ob := 0.0) -> void:

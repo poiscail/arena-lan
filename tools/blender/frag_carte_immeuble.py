@@ -19,6 +19,9 @@ NIVEAUX = [0.0, 4.5, 9.0]   # hauteur du sol de chaque étage
 H_PIECE = 4.0               # hauteur sous plafond
 EP = 0.5                    # épaisseur des dalles
 TOIT = 13.5                 # dessus du toit
+LAMPES = [(-24, 0), (24, 0), (0, -16), (0, 16)]
+PORTEE_LAMPE = 16.0         # doit correspondre à map.gd (_build_night_lights)
+CELLULE = 20.0              # taille des blocs fusionnés (m)
 
 COULEURS = {
     "dalle": (0.50, 0.50, 0.48), "mur": (0.72, 0.70, 0.63), "cloison": (0.80, 0.78, 0.72),
@@ -163,6 +166,21 @@ def construire():
             boite("muret", 12, -22, z, 17, -21.5, z + 1.1, "garde", s)
             boite("canape", -22, -2, z, -19, -0.6, z + 0.9, "bleu", s)
             boite("bloc", 24, 12, z, 27, 14, z + 1.3, "vert", s)
+            # Obstacles supplémentaires (couverts)
+            boite("etagere_metal", 15, -9, z, 16.2, 5, z + 2.2, "gris", s)
+            boite("comptoir_wood", -20, -19, z, -12, -18, z + 1.1, "bois", s)
+            boite("colonne", -21, -21, z, -19, -19, zt, "pilier", s)
+            boite("colonne", -21, 19, z, -19, 21, zt, "pilier", s)
+            boite("muret", -8, -16, z, -2, -15.5, z + 1.1, "garde", s)
+            boite("caisse_wood", -8, 22, z, -5, 24.5, z + 1.6, "bois", s)
+            boite("caisse_wood", -5, 22, z, -3.5, 23.5, z + 0.9, "bois", s)
+            boite("bureau_wood", -44, -10, z, -40, -9, z + 0.9, "bois", s)
+            boite("bureau_wood", -31, -9, z, -28, -8, z + 0.9, "bois", s)
+            boite("etagere_metal", -14, 24, z, -2, 25, z + 2.2, "gris", s)
+            boite("muret", 24, -28, z, 30, -27.5, z + 1.1, "garde", s) if niveau > 0 else None
+            if niveau == 0:
+                boite("bac_plantes", -7, -7, z, -5, -5, z + 1.0, "vert", s)
+                boite("bac_plantes", -7, 5, z, -5, 7, z + 1.0, "vert", s)
         # Piliers autour de l'atrium
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -171,10 +189,9 @@ def construire():
         if niveau > 0:
             for (a, b, c, d) in [(-10.4, -10.4, 10.4, -10), (-10.4, 10, 10.4, 10.4), (-10.4, -10, -10, 10), (10, -10, 10.4, 10)]:
                 boite("garde_corps", a, b, z, c, d, z + 1.1, "garde")
-        # Lampes du plafond
-        for x in (-30, 0, 30):
-            for y in (-15, 15):
-                vide("lamp_%d_%02d" % (niveau + 1, len(bpy.data.objects)), x, y, zt - 0.5)
+        # Lampes du plafond (5 par étage)
+        for i, (x, y) in enumerate(LAMPES):
+            vide("lamp_%d%d" % (niveau + 1, i + 1), x, y, zt - 0.5)
 
     # --- Points de jeu -------------------------------------------------------------------------------------
     vide("bounds", 0, 0, 7, 'CUBE', 1.0, (HX - 1, HY - 1, 7))
@@ -200,6 +217,54 @@ def construire():
         vide(nom, x, y, z, 'SPHERE', 0.6)
 
 
+def centre(ob):
+    vs = ob.data.vertices
+    n = len(vs)
+    return (sum(v.co.x for v in vs) / n, sum(v.co.y for v in vs) / n, sum(v.co.z for v in vs) / n)
+
+
+def fusionner():
+    """Regroupe les petits objets : une seule pièce par (matériau, type de balle, cellule, étage)."""
+    groupes = {}
+    for ob in [o for o in bpy.data.objects if o.type == 'MESH']:
+        bas = ob.name.lower()
+        classe = "wood" if "_wood" in bas else "metal" if "_metal" in bas else "fabric" if "_fabric" in bas else "sol"
+        cx, cy, cz = centre(ob)
+        niv = 0 if cz < 4.2 else 1 if cz < 8.7 else 2
+        cle = (ob.data.materials[0].name, classe, int((cx + HX) // CELLULE), int((cy + HY) // CELLULE), niv)
+        groupes.setdefault(cle, []).append(ob)
+    for (mat, classe, ix, iy, niv), obs in groupes.items():
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in obs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = obs[0]
+        if len(obs) > 1:
+            bpy.ops.object.join()
+        obs[0].name = "bloc_%s_%s_%d%d%d" % (mat[4:], ("" if classe == "sol" else classe), ix, iy, niv)
+    return len(groupes)
+
+
+def verifier_lampes():
+    """Nombre maximal de lampes qui touchent un même bloc (limite du moteur : 8)."""
+    lampes = [o.location[:] for o in bpy.data.objects if o.name.startswith("lamp")]
+    pire = 0
+    for ob in [o for o in bpy.data.objects if o.type == 'MESH']:
+        xs = [v.co.x for v in ob.data.vertices]
+        ys = [v.co.y for v in ob.data.vertices]
+        zs = [v.co.z for v in ob.data.vertices]
+        n = 0
+        for (lx, ly, lz) in lampes:
+            dx = max(min(xs) - lx, 0, lx - max(xs))
+            dy = max(min(ys) - ly, 0, ly - max(ys))
+            dz = max(min(zs) - lz, 0, lz - max(zs))
+            if dx * dx + dy * dy + dz * dz < PORTEE_LAMPE ** 2:
+                n += 1
+        pire = max(pire, n)
+        if n > 8:
+            print('  trop de lampes:', ob.name, n)
+    return pire
+
+
 def exporter(dossier):
     os.makedirs(dossier, exist_ok=True)
     chemin = os.path.join(dossier, "immeuble.glb")
@@ -208,6 +273,7 @@ def exporter(dossier):
 
 
 construire()
+print("Blocs :", fusionner(), "| lampes max par bloc :", verifier_lampes(), "(limite 8)")
 if bpy.app.background:
     sortie = sys.argv[-1] if len(sys.argv) > 1 and os.path.isdir(sys.argv[-1]) else os.path.join(os.getcwd(), "out")
     exporter(sortie)
