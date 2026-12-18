@@ -26,7 +26,7 @@ var _engine_stream: AudioStreamWAV
 
 ## (Serveur) Deux véhicules par carte en extérieur, garés près des points d'apparition.
 func setup_server() -> void:
-	if game.map.layout == 2:
+	if game.map.indoor:
 		return  # entrepôt : pas de place pour conduire
 	var map = game.map
 	var n := 0

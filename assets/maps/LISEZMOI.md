@@ -65,3 +65,10 @@ t'en servir de modèle ; `base_vue_dessus.png` en montre le plan.
 
 ## Départ rapide
 `tools/blender/frag_modele_carte.py` crée dans Blender un modèle de carte avec tous les marqueurs déjà nommés et une zone `bounds`.
+
+## immeuble.glb : Immeuble (3 étages)
+
+Carte intérieure fermée (disposition 5), 90 m x 60 m, trois niveaux de 4,5 m. Atrium central ouvert de 20 m x 20 m
+jusqu'au toit, deux grandes rampes par niveau (pente d'environ 13 degrés, aux coins opposés), bureaux cloisonnés
+avec portes, couverts, lampes au plafond. Symétrique par rotation de 180 degrés.
+Générée par `tools/blender/frag_carte_immeuble.py`. Pas de ciel, de météo ni de véhicules à l'intérieur.

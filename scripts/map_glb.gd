@@ -126,7 +126,7 @@ static func load_into(m, root: Node3D, path: String) -> bool:
 		m.barrel_points.append(e[1])
 	for e in _sorted(bonus_list):
 		m.bonus_points.append([e[1], e[2]])
-	if m.night or m.cycle:
+	if m.night or m.cycle or m.indoor:
 		var lamps := []
 		for e in _sorted(lamp_list):
 			lamps.append([e[1].x, e[1].y, e[1].z])

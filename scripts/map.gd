@@ -224,11 +224,11 @@ const PORT_BONUS := [["armor", -27, -2], ["armor", 27, 2], ["ammo", -14, -14], [
 # Cartes modélisées dans Blender, une par disposition (voir assets/maps/LISEZMOI.md). Si le fichier est absent,
 # la carte construite par code est utilisée : on peut donc remplacer les cartes une par une.
 const LAYOUT_FILES := ["res://assets/maps/base.glb", "res://assets/maps/ville.glb", "res://assets/maps/entrepot.glb",
-		"res://assets/maps/foret.glb", "res://assets/maps/port.glb"]
+		"res://assets/maps/foret.glb", "res://assets/maps/port.glb", "res://assets/maps/immeuble.glb"]
 
-# Disposition (0 base militaire, 1 ville, 2 entrepôt, 3 forêt, 4 port) et nuit, pour chaque carte de Data.MAPS
-const MAP_LAYOUT := [0, 1, 2, 0, 1, 3, 4]
-const MAP_NIGHT := [false, false, false, true, true, false, false]
+# Disposition (0 base militaire, 1 ville, 2 entrepôt, 3 forêt, 4 port, 5 immeuble) et nuit, pour chaque carte de Data.MAPS
+const MAP_LAYOUT := [0, 1, 2, 0, 1, 3, 4, 5]
+const MAP_NIGHT := [false, false, false, true, true, false, false, false]
 # Lampadaires allumés la nuit : [x, hauteur, z]
 const MIL_LAMPS := [[-27.8, 5.2, -12], [-27.8, 5.2, 12], [27.8, 5.2, -12], [27.8, 5.2, 12],
 		[0, 6.5, -22], [0, 6.5, 22], [-17, 6.0, 0], [17, 6.0, 0], [0, 7.0, 6]]
@@ -237,6 +237,7 @@ const CITY_LAMPS := [[6, 5.5, 16.5], [-6, 5.5, -16.5], [16.5, 5.5, 6], [-16.5, 5
 
 var night := false
 var layout := 0
+var indoor := false      # intérieur fermé : pas de ciel ni de météo (entrepôt, immeuble)
 var weather := 0  # 0 beau temps, 1 pluie, 2 orage, 3 neige, 4 brouillard (voir weather.gd)
 var cycle := false        # cycle jour/nuit pendant la partie (voir daycycle.gd)
 var start_night := false  # la carte commence de nuit
@@ -269,8 +270,9 @@ func build(root: Node3D, with_nav: bool, map_index := 0, weather_kind := 0, day_
 	layout = MAP_LAYOUT[map_index]
 	start_night = MAP_NIGHT[map_index]
 	night = start_night
-	weather = 0 if layout == 2 else weather_kind  # pas de météo dans l'entrepôt fermé
-	cycle = day_cycle and layout != 2  # pas de ciel dans l'entrepôt
+	indoor = layout == 2 or layout == 5
+	weather = 0 if indoor else weather_kind  # pas de météo dans un bâtiment fermé
+	cycle = day_cycle and not indoor  # pas de ciel à l'intérieur
 	if cycle:
 		night = false  # carte construite de jour, le cycle règle ensuite la lumière
 	var city := layout == 1
@@ -757,8 +759,8 @@ func _build_environment(root: Node3D) -> void:
 		env.ambient_light_energy = 0.32
 		env.fog_light_color = Color(0.04, 0.05, 0.09)
 		env.fog_density = 0.01
-	elif layout == 2:
-		# Entrepôt fermé : pas de ciel visible, lumière des lampes et un peu de poussière
+	elif indoor:
+		# Intérieur fermé : pas de ciel visible, lumière des lampes et un peu de poussière
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.02, 0.02, 0.025)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -776,7 +778,7 @@ func _build_environment(root: Node3D) -> void:
 	if night:
 		we.set_meta("volfog", 0.012)
 		we.set_meta("volfog_color", Color(0.55, 0.6, 0.75))
-	elif layout == 2:
+	elif indoor:
 		we.set_meta("volfog", 0.02)
 		we.set_meta("volfog_color", Color(0.9, 0.85, 0.75))
 		we.set_meta("indoor", true)
@@ -792,7 +794,7 @@ func _build_environment(root: Node3D) -> void:
 		we.set_meta("volfog_color", Color(0.75, 0.78, 0.82))
 	root.add_child(we)
 
-	if layout == 2:
+	if indoor:
 		Net.apply_graphics.call_deferred()
 		return
 	var sun := DirectionalLight3D.new()
