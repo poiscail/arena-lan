@@ -58,5 +58,10 @@ Rien à faire : le jeu calcule tout seul où les bots peuvent marcher (étages, 
 2. Ou à la main : **Fichier > Exporter > glTF 2.0 (.glb/.gltf)**, format **glTF binaire (.glb)**, cocher **+Y Up** et **Appliquer les modificateurs**.
 3. Ouvre le projet dans Godot : il importe le `.glb` tout seul. Lance une partie : la console affiche une ligne `[carte] …` qui résume ce qui a été trouvé (nombre de spawns, soins, barils, bonus).
 
+## Carte déjà faite : `base.glb`
+`base.glb` (110 m × 80 m, bunker central à deux niveaux, deux tours de guet, conteneurs, sacs de sable) est générée par
+`tools/blender/frag_carte_base.py`. Ouvre ce script dans Blender (onglet Scripting) pour la reconstruire, la modifier ou
+t'en servir de modèle ; `base_vue_dessus.png` en montre le plan.
+
 ## Départ rapide
 `tools/blender/frag_modele_carte.py` crée dans Blender un modèle de carte avec tous les marqueurs déjà nommés et une zone `bounds`.
