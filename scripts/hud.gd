@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Interface en jeu : viseur, vie, munitions, scores, fil des éliminations, pause.
 
 const Data := preload("res://scripts/data.gd")
+const Packs := preload("res://scripts/packs.gd")
 const UiTheme := preload("res://scripts/ui_theme.gd")
 const OptionsScript := preload("res://scripts/options.gd")
 const LoadoutScript := preload("res://scripts/loadout.gd")
@@ -82,6 +83,8 @@ func _ready() -> void:
 	pm.shader = load("res://assets/shaders/post.gdshader")
 	_post.material = pm
 	root.add_child(_post)
+	Net.graphics_changed.connect(_apply_pack)
+	_apply_pack()
 
 	# Vignette rouge quand on prend des dégâts
 	_vignette = TextureRect.new()
@@ -755,7 +758,7 @@ func _process(delta: float) -> void:
 	if c != null and c.alive and c.hp <= 30:
 		low = 0.35 + 0.15 * sin(Time.get_ticks_msec() / 200.0)
 	_vignette.modulate.a = maxf(_damage_a, low)
-	_post.visible = bool(Net.gfx.get("post", true))
+	_post.visible = bool(Net.gfx.get("post", true)) or str(Net.gfx.get("pack", "Standard")) != Packs.STANDARD
 	if _post.visible:
 		(_post.material as ShaderMaterial).set_shader_parameter("damage", clampf(_damage_a * 1.5, 0.0, 1.0))
 	_crosshair.queue_redraw()
@@ -884,6 +887,18 @@ func _update_inspect(c) -> void:
 
 
 ## Couleur de texte appliquée seulement si elle change (un remplacement de thème force un redessin).
+func _apply_pack() -> void:
+	var pk := Packs.get_pack(str(Net.gfx.get("pack", "Standard")))
+	var mat := _post.material as ShaderMaterial
+	mat.set_shader_parameter("contrast", pk.contrast)
+	mat.set_shader_parameter("saturation", pk.saturation)
+	mat.set_shader_parameter("vignette", pk.vignette)
+	mat.set_shader_parameter("grain", pk.grain)
+	mat.set_shader_parameter("sharpen", pk.sharpen)
+	mat.set_shader_parameter("tint", Vector3(pk.tint.r, pk.tint.g, pk.tint.b))
+	mat.set_shader_parameter("lift", Vector3(pk.lift.r, pk.lift.g, pk.lift.b))
+
+
 func _font_color(ctrl: Control, col: Color) -> void:
 	var key := ctrl.get_instance_id()
 	if _ui_cache.get(key) == col:

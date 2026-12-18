@@ -5,6 +5,7 @@ extends Control
 signal closed
 
 const UiTheme := preload("res://scripts/ui_theme.gd")
+const Packs := preload("res://scripts/packs.gd")
 
 const PRESETS := {
 	"Minimum": {"shadows": 0, "msaa": 0, "scale": 60, "fog": false, "view": 0, "post": false, "fx": 0, "lights": false, "particles": false},
@@ -15,6 +16,7 @@ const PRESETS := {
 }
 
 var _controls := {}
+var _pack_opt: OptionButton
 var _refreshing := false
 var _key_buttons := {}
 var _waiting := ""  # action dont on attend la nouvelle touche
@@ -94,6 +96,7 @@ func _ready() -> void:
 	_check(grid, "particles", "Pluie, neige et particules")
 	_check(grid, "killcam", "Kill-cam (revoir sa mort)")
 	_option(grid, "fx", "Qualité des effets", ["Basse", "Moyenne (halos)", "Élevée", "Ultra"])
+	_pack_row(grid)
 	_renderer_row(grid)
 
 	grid.add_child(_dim_label("Sensibilité souris"))
@@ -115,6 +118,8 @@ func _ready() -> void:
 
 
 func open() -> void:
+	Packs.reload()
+	_fill_packs()
 	_refresh()
 	visible = true
 
@@ -160,6 +165,10 @@ func _build_sound(tabs: TabContainer) -> void:
 
 func _refresh() -> void:
 	_refreshing = true
+	if _pack_opt != null:
+		for i in _pack_opt.item_count:
+			if _pack_opt.get_item_text(i) == str(Net.gfx.pack):
+				_pack_opt.select(i)
 	for k in _controls:
 		var c = _controls[k]
 		if c is OptionButton:
@@ -213,6 +222,35 @@ func _renderer_row(grid: GridContainer) -> void:
 		restart.visible = (i == 1) != Net.is_advanced()
 		restart.disabled = Net.in_game)
 	grid.add_child(box)
+
+
+## Pack graphique : liste des packs (jeu + dossier de l'utilisateur) et accès au dossier.
+func _pack_row(grid: GridContainer) -> void:
+	grid.add_child(_dim_label("Pack graphique"))
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pack_opt = OptionButton.new()
+	_pack_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fill_packs()
+	_pack_opt.item_selected.connect(func(i: int) -> void:
+		if not _refreshing:
+			Net.set_gfx("pack", _pack_opt.get_item_text(i)))
+	box.add_child(_pack_opt)
+	var folder := Button.new()
+	folder.text = "Dossier"
+	folder.tooltip_text = "Ouvre le dossier où déposer tes propres packs (.cfg)"
+	folder.pressed.connect(Packs.open_folder)
+	box.add_child(folder)
+	grid.add_child(box)
+
+
+func _fill_packs() -> void:
+	if _pack_opt == null:
+		return
+	_pack_opt.clear()
+	for n in Packs.names():
+		_pack_opt.add_item(n)
 
 
 func _check(grid: GridContainer, key: String, text: String) -> void:

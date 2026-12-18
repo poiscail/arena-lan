@@ -2,6 +2,7 @@ extends Node
 ## Autoload "Net" : hébergement / connexion LAN, salon et paramètres de partie.
 
 const Data := preload("res://scripts/data.gd")
+const Packs := preload("res://scripts/packs.gd")
 
 signal lobby_changed
 signal game_started
@@ -64,6 +65,7 @@ var gfx := {
 	"killcam": true,     # rejoue sa mort vue par le tueur
 	"lights": true,      # lampes (lampadaires, plafonniers) : les couper donne beaucoup d'images en plus
 	"particles": true,   # pluie, neige et éclaboussures
+	"pack": "Standard",  # pack graphique (voir packs.gd)
 }
 
 # Volumes en % : général, effets (tirs, pas, explosions) et ambiance (vent, pluie)
@@ -212,6 +214,10 @@ func apply_graphics() -> void:
 		env.fog_enabled = fog_on
 		env.adjustment_enabled = true  # saturation de la carte + luminosité du joueur
 		env.adjustment_brightness = float(gfx.brightness) / 100.0
+		# Exposition du pack graphique, par rapport à celle de la carte
+		if not we.has_meta("base_exposure"):
+			we.set_meta("base_exposure", env.tonemap_exposure)
+		env.tonemap_exposure = float(we.get_meta("base_exposure")) * float(Packs.get_pack(str(gfx.pack)).exposure)
 		if we.get_meta("sky_ambient", false):
 			# Le rendu standard donne une lumière ambiante du ciel trop bleue : on la mélange à un gris neutre
 			env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if adv else Environment.AMBIENT_SOURCE_BG
