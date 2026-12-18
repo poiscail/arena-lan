@@ -56,7 +56,7 @@ float star_field(vec3 d, float scale, float density) {
 	float dist = length(f - off * 0.6);
 	float size = 0.05 + 0.07 * h31(id + 2.2);
 	float tw = 0.65 + 0.35 * sin(TIME * (1.5 + 3.0 * h) + h * 60.0);
-	return smoothstep(size, 0.0, dist) * tw * (0.5 + h);
+	return (1.0 - smoothstep(0.0, size, dist)) * tw * (0.5 + h);
 }
 
 // Une étoile filante : trait lumineux qui traverse le ciel, une fois par période
@@ -93,7 +93,7 @@ void sky() {
 	if (y >= 0.0) {
 		col = mix(horizon_color, top_color, pow(y, 0.55));
 	} else {
-		col = mix(horizon_color, ground_color, smoothstep(0.0, -0.35, y));
+		col = mix(horizon_color, ground_color, smoothstep(0.0, 0.35, -y));
 	}
 	float up = smoothstep(-0.05, 0.25, y);   // pas d'étoiles sous l'horizon
 
@@ -122,7 +122,7 @@ void sky() {
 
 	// Aurore boréale : rubans qui ondulent près de l'horizon
 	if (aurora > 0.0) {
-		float band = smoothstep(0.08, 0.3, y) * smoothstep(0.75, 0.3, y);
+		float band = smoothstep(0.08, 0.3, y) * (1.0 - smoothstep(0.3, 0.75, y));
 		float wave = sin(d.x * 6.0 + TIME * 0.25 + sin(d.z * 4.0 + TIME * 0.3) * 1.6);
 		float ribbon = smoothstep(0.1, 0.9, 0.5 + 0.5 * wave) * (0.5 + 0.5 * fbm(vec3(d.x * 4.0, d.y * 9.0, TIME * 0.05)));
 		col += mix(aurora_color, vec3(0.8, 0.3, 0.9), smoothstep(0.2, 0.6, y)) * ribbon * band * aurora * 0.9;
