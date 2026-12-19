@@ -285,13 +285,13 @@ func build(root: Node3D, with_nav: bool, map_index := 0, weather_kind := 0, day_
 	if ResourceLoader.exists(LAYOUT_FILES[layout]):
 		if MapGlb.load_into(self, root, LAYOUT_FILES[layout]):
 			glb = true
+			_strip_outside(root)
 			if with_nav:
 				MapGlb.build_nav(self, root)
 			return
 		push_error("[carte] %s inutilisable : carte construite par code à la place" % LAYOUT_FILES[layout])
 
-	# Sol : béton (texture Poly Haven) dans l'arène, terrain autour
-	_box(root, Vector3(0, -0.52, 0), Vector3(140, 1, 140), Color(0.5, 0.48, 0.42), false, not wh)
+	# Sol : béton (texture Poly Haven) dans l'arène ; autour, le vide (plus d'images par seconde)
 	var floor_body := _box(root, Vector3(0, -0.5, 0), Vector3(HALF * 2 + 1, 1, HALF * 2 + 1), Color.WHITE, false, not wh)
 	if wh:
 		# Dalles séparées : chaque lampe n'éclaire qu'un nombre limité d'objets (rendu Compatibilité)
@@ -378,9 +378,48 @@ func build(root: Node3D, with_nav: bool, map_index := 0, weather_kind := 0, day_
 	for p in barrel_points:
 		_obstacles.append([Vector2(p.x, p.z), Vector2(0.45, 0.45)])
 	_place_breakables()
+	_strip_outside(root)
 
 	if with_nav:
 		_build_nav()
+
+
+## Hors de la zone de jeu, le vide : on retire tout ce qui est dessiné dont le centre est au-delà de
+## la limite (+ 2 m) : décor d'arrière-plan, arbres autour de la forêt, mer du port, lampes...
+## Ce qui est à cheval sur la limite reste (grillages, murs) ; ce qui est plat et déborde (sol, quai)
+## est ramené à la zone de jeu.
+func _strip_outside(root: Node3D) -> void:
+	var zone := bounds.grow(2.0)
+	var removed := 0
+	var trimmed := 0
+	for n in root.find_children("*", "Node3D", true, false):
+		if not is_instance_valid(n) or n.is_queued_for_deletion():
+			continue
+		var c: Vector3
+		if n is GeometryInstance3D and not (n is Label3D):
+			var gi := n as GeometryInstance3D
+			var a: AABB = gi.global_transform * gi.get_aabb()
+			c = a.get_center()
+			var r := Rect2(a.position.x, a.position.z, a.size.x, a.size.z)
+			if zone.has_point(Vector2(c.x, c.z)) and a.size.y < 2.0 and not zone.encloses(r):
+				# Plaque plate qui déborde : on la rétrécit (le long de X et Z) aux limites de la zone
+				var cut := r.intersection(zone)
+				var cc := cut.get_center()
+				var sx := cut.size.x / maxf(r.size.x, 0.001)
+				var sz := cut.size.y / maxf(r.size.y, 0.001)
+				gi.global_transform = Transform3D(Basis(), Vector3(cc.x, 0, cc.y)) * Transform3D(Basis.from_scale(Vector3(sx, 1, sz)), Vector3.ZERO) \
+						* Transform3D(Basis(), -Vector3(c.x, 0, c.z)) * gi.global_transform
+				trimmed += 1
+				continue
+		elif n is Light3D and not (n is DirectionalLight3D):
+			c = (n as Node3D).global_position
+		else:
+			continue
+		if not zone.has_point(Vector2(c.x, c.z)):
+			n.queue_free()
+			removed += 1
+	if removed > 0 or trimmed > 0:
+		print("[carte] hors zone de jeu : %d objets retirés, %d sols ramenés à la zone" % [removed, trimmed])
 
 
 # --- Pénétration des balles ------------------------------------------------------------

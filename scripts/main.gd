@@ -1040,6 +1040,25 @@ func _apply_cmdline() -> void:
 			n += 1
 			get_tree().create_timer(float(t)).timeout.connect(func() -> void:
 				get_viewport().get_texture().get_image().save_png("%s_%d.png" % [base, n]))
+	if opts.has("fps"):
+		# Test performances : à partir de t s, synchro verticale coupée, moyenne sur 4 s des images par seconde,
+		# des appels de dessin et des objets dessinés ; plus le nombre de maillages de la scène
+		get_tree().create_timer(float(opts["fps"])).timeout.connect(func() -> void:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			Engine.max_fps = 0
+			await get_tree().create_timer(0.5).timeout
+			var frames := 0
+			var calls := 0
+			var objs := 0
+			var t0 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t0 < 4000:
+				await get_tree().process_frame
+				frames += 1
+				calls += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+				objs += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+			var meshes := game.find_children("*", "MeshInstance3D", true, false).size() if game != null else 0
+			print("[fps] %.1f img/s  ·  %d appels de dessin  ·  %d objets dessinés  ·  %d maillages dans la scène" % [
+					frames * 1000.0 / (Time.get_ticks_msec() - t0), calls / maxi(frames, 1), objs / maxi(frames, 1), meshes]))
 	if opts.has("quit-after"):
 		get_tree().create_timer(float(opts["quit-after"])).timeout.connect(_quit.bind(opts.get("screenshot", "")))
 
