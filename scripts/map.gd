@@ -4,6 +4,7 @@ extends RefCounted
 
 const Models := preload("res://scripts/models.gd")
 const MapGlb := preload("res://scripts/map_glb.gd")
+const MapMerge := preload("res://scripts/map_merge.gd")
 
 const HALF := 30.0
 const WALL_HEIGHT := 6.0
@@ -254,6 +255,7 @@ var astar := AStar3D.new()
 
 var half := HALF          # demi-côté de la zone de jeu (carte .glb : variable)
 var glb := false          # carte chargée depuis un .glb modélisé dans Blender
+var merge_meshes := not Engine.has_meta("no_merge")  # fusion des maillages fixes au chargement (voir map_merge.gd)
 var bounds := Rect2(-HALF, -HALF, HALF * 2.0, HALF * 2.0)
 var bounds_top := 40.0
 var nav_step := NAV_STEP
@@ -286,6 +288,8 @@ func build(root: Node3D, with_nav: bool, map_index := 0, weather_kind := 0, day_
 		if MapGlb.load_into(self, root, LAYOUT_FILES[layout]):
 			glb = true
 			_strip_outside(root)
+			if merge_meshes:
+				MapMerge.merge(root)
 			if with_nav:
 				MapGlb.build_nav(self, root)
 			return
@@ -379,6 +383,8 @@ func build(root: Node3D, with_nav: bool, map_index := 0, weather_kind := 0, day_
 		_obstacles.append([Vector2(p.x, p.z), Vector2(0.45, 0.45)])
 	_place_breakables()
 	_strip_outside(root)
+	if merge_meshes:
+		MapMerge.merge(root)
 
 	if with_nav:
 		_build_nav()
@@ -564,7 +570,7 @@ func _prop(root: Node3D, model: String, x: float, z: float, rot_deg: float, scal
 	var path := ("res://assets/" + model) if "/" in model else (ENV_PATH % model)
 	var inst: Node3D = load(path).instantiate()
 	inst.position = Vector3(x, y, z)
-	if "tree" in model:
+	if model.get_file().begins_with("tree"):  # pas « street »
 		_apply_wind(inst)
 	elif model.begins_with("forest/") and not model.begins_with("forest/survival"):
 		_fix_nature(inst)

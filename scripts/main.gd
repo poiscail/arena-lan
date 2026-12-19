@@ -670,6 +670,8 @@ func _apply_cmdline() -> void:
 		# Test : pack graphique pour cette partie seulement (non enregistré)
 		Net.gfx["pack"] = opts["pack"]
 		Net.apply_graphics()
+	if opts.has("no-merge"):
+		Engine.set_meta("no_merge", true)  # test : cartes sans fusion des maillages
 	if opts.has("exposure"):
 		# Test : exposition (%) pour ce lancement seulement (non enregistrée)
 		Net.gfx["exposure"] = int(opts["exposure"])
@@ -716,6 +718,8 @@ func _apply_cmdline() -> void:
 		if opts.has("score"):
 			s["score_limit"] = int(opts["score"])
 		Net.set_settings(s)
+		if opts.has("no-bots"):
+			Net.settings["bots"] = false  # test : partie sans bots
 		if opts.has("start"):
 			var delay: float = float(opts["start"]) if opts["start"] != "" else 0.5
 			get_tree().create_timer(delay).timeout.connect(Net.start_match)
@@ -1050,15 +1054,22 @@ func _apply_cmdline() -> void:
 			var frames := 0
 			var calls := 0
 			var objs := 0
+			var proc_ms := 0.0
+			var phys_ms := 0.0
 			var t0 := Time.get_ticks_msec()
 			while Time.get_ticks_msec() - t0 < 4000:
 				await get_tree().process_frame
 				frames += 1
 				calls += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 				objs += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+				proc_ms += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+				phys_ms += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 			var meshes := game.find_children("*", "MeshInstance3D", true, false).size() if game != null else 0
 			print("[fps] %.1f img/s  ·  %d appels de dessin  ·  %d objets dessinés  ·  %d maillages dans la scène" % [
-					frames * 1000.0 / (Time.get_ticks_msec() - t0), calls / maxi(frames, 1), objs / maxi(frames, 1), meshes]))
+					frames * 1000.0 / (Time.get_ticks_msec() - t0), calls / maxi(frames, 1), objs / maxi(frames, 1), meshes])
+			var ft := (Time.get_ticks_msec() - t0) / float(maxi(frames, 1))
+			print("[fps] par image : %.1f ms au total, dont traitement %.1f ms ; physique et bots %.1f ms par pas (60 pas par seconde)" % [
+					ft, proc_ms / maxi(frames, 1), phys_ms / maxi(frames, 1)]))
 	if opts.has("quit-after"):
 		get_tree().create_timer(float(opts["quit-after"])).timeout.connect(_quit.bind(opts.get("screenshot", "")))
 
