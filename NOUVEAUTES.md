@@ -1,3 +1,32 @@
+## Nouveautés v4.5 — Effets refaits et beaucoup plus d'images par seconde
+
+**Performances** (mesuré sur un petit PC portable)
+- Les bots loin de toi, derrière toi ou cachés derrière un mur sont animés moins souvent : **+30 à 50 % d'images par seconde** dans les parties avec bots (Ville 16 → 22, Forêt 15 → 21, Port 17 → 23, Immeuble 20 → 30).
+- Ce qui est caché derrière un mur, un bâtiment ou un plancher n'est plus dessiné, et réapparaît dès que tu peux le voir.
+- Les objets fixes des cartes sont regroupés au chargement : jusqu'à 30 % de dessin en moins.
+- Hors de la zone de jeu, c'est le vide : plus de décor lointain à dessiner.
+
+**Effets**
+- Impacts de balles refaits : trous sur les murs, étincelles, poussière et sang.
+- Explosions plus belles : boule de feu, éclats, débris, fumée et trace noire au sol.
+- Fumigènes plus épais, flammes à la bouche du canon pour les tirs des autres joueurs.
+
+**Options**
+- Nouveau réglage **Exposition** dans **Options > Graphismes** pour rendre les cartes plus ou moins lumineuses.
+
+**Armes**
+- Accessoires bien placés : poignée et bipied sous l'arme devant le chargeur, lampe sur le côté, silencieux au bon diamètre, crosse collée à l'arme.
+- Les armes qui ont déjà une crosse ou une poignée intégrée ne proposent plus ces accessoires.
+
+**Corrections**
+- Les objets de rue (poubelles, bancs, lampadaires…) ne bougent plus avec le vent comme des arbres.
+- Notes de mise à jour plus lisibles dans le jeu, panneau des munitions qui ne déborde plus.
+
+La mise à jour se fait toute seule depuis la v4.4 : bandeau vert dans le menu, puis **Installer la mise à jour**.
+Le réglage de la carte est partagé par l'hôte : **tous les joueurs doivent passer en v4.5**.
+
+---
+
 ## Nouveautés v4.4 — Immeuble, packs graphiques et mise à jour intégrée
 
 **Nouvelle carte : Immeuble (3 étages)**
