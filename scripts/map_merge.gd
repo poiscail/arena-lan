@@ -18,6 +18,8 @@ static func merge(root: Node3D) -> void:
 	var groups := {}      # clé -> {"mat", "shadow", "fmt", "parts": [[arrays, xform]]}
 	var merged := []
 	var before := 0
+	var occ_v := PackedVector3Array()
+	var occ_i := PackedInt32Array()
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if not _mergeable(mi):
@@ -45,6 +47,16 @@ static func merge(root: Node3D) -> void:
 		if not ok or parts.is_empty():
 			continue
 		before += 1
+		# Occulteur : les objets pleins assez grands cachent ce qui est derrière eux (pas les grillages) ;
+		# les grandes dalles aussi (planchers entre étages)
+		if (a.size.y >= 1.2 and maxf(a.size.x, a.size.z) >= 1.0) or (minf(a.size.x, a.size.z) >= 3.0 and a.size.y >= 0.1):  # pas les marquages au sol (impacts posés dessus)
+			var solid := true
+			for p in parts:
+				if p[0] is BaseMaterial3D and (p[0] as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					solid = false
+			if solid:
+				for p in parts:
+					_add_occluder(occ_v, occ_i, p[1], xf)
 		for p in parts:
 			var mat: Material = p[0]
 			var arrays: Array = p[1]
@@ -88,9 +100,17 @@ static func merge(root: Node3D) -> void:
 		out.cast_shadow = shadow
 		holder.add_child(out)
 		after += 1
+	if not occ_i.is_empty():
+		# Occlusion : ce qui est entièrement caché derrière ces objets n'est pas dessiné
+		var occ := ArrayOccluder3D.new()
+		occ.set_arrays(occ_v, occ_i)
+		var oi := OccluderInstance3D.new()
+		oi.name = "Occulteurs"
+		oi.occluder = occ
+		holder.add_child(oi)
 	for mi in merged:
 		mi.queue_free()
-	print("[carte] décor fusionné : %d maillages -> %d (%d ms)" % [before, after, Time.get_ticks_msec() - t0])
+	print("[carte] décor fusionné : %d maillages -> %d, occulteurs %d triangles (%d ms)" % [before, after, occ_i.size() / 3, Time.get_ticks_msec() - t0])
 
 
 static func _mergeable(mi: MeshInstance3D) -> bool:
@@ -157,6 +177,20 @@ static func _signature(mat: Material, cache: Dictionary) -> String:
 		s = "|".join(parts).md5_text()
 	cache[id] = s
 	return s
+
+
+static func _add_occluder(verts: PackedVector3Array, idx: PackedInt32Array, arr: Array, xf: Transform3D) -> void:
+	var base := verts.size()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for p in v:
+		verts.append(xf * p)
+	var src = arr[Mesh.ARRAY_INDEX]
+	if src == null:
+		for i in v.size():
+			idx.append(base + i)
+	else:
+		for i in (src as PackedInt32Array):
+			idx.append(base + i)
 
 
 static func _combine(parts: Array, fmt: String) -> Array:

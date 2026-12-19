@@ -28,5 +28,7 @@ common/physics_ticks_per_second=60
 
 [rendering]
 
+occlusion_culling/use_occlusion_culling=true
+
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

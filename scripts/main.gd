@@ -670,6 +670,8 @@ func _apply_cmdline() -> void:
 		# Test : pack graphique pour cette partie seulement (non enregistré)
 		Net.gfx["pack"] = opts["pack"]
 		Net.apply_graphics()
+	if opts.has("no-occlusion"):
+		get_viewport().use_occlusion_culling = false  # test : tout dessiner, même ce qui est caché
 	if opts.has("no-merge"):
 		Engine.set_meta("no_merge", true)  # test : cartes sans fusion des maillages
 	if opts.has("exposure"):
