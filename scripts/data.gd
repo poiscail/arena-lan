@@ -283,6 +283,14 @@ const MAG_HINTS := {
 }
 
 
+## Emplacements déjà occupés d'origine sur certains modèles (crosse, poignée avant) : on n'y ajoute rien.
+const BUILTIN_SLOTS := {
+	"q/SubmachineGun_2": ["crosse"],
+	"q/SubmachineGun_3": ["crosse", "poignee"],
+	"q/SubmachineGun_5": ["crosse"],
+}
+
+
 ## Accessoires possibles pour une arme.
 static func attachments_for(wi: int) -> Array:
 	var w: Dictionary = WEAPONS[wi]
@@ -295,6 +303,8 @@ static func attachments_for(wi: int) -> Array:
 		if a["slot"] == "dessus" and int(w.zoom) > 0:
 			continue  # déjà une lunette
 		if not a["cats"].is_empty() and not a["cats"].has(w.cat):
+			continue
+		if BUILTIN_SLOTS.get(w.model, []).has(a["slot"]):
 			continue
 		out.append(a["id"])
 	return out

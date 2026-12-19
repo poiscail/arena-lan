@@ -198,14 +198,26 @@ static func add_attachments(gun: Node3D, atts: Array) -> void:
 	var L: float = p["L"]
 	var dir: float = p["dir"]
 	var handgun := model.begins_with("q/Pistol") or model.begins_with("q/Revolver")
-	var faces := PackedVector3Array()
-	if atts.has("optic") or atts.has("scope"):
-		faces = _gun_faces(gun)  # avant d'ajouter des accessoires
+	var faces := _gun_faces(gun)  # avant d'ajouter des accessoires
+	var mount := _front_mount(faces, p, model, gun, handgun)  # dessous de l'avant, devant le chargeur
 	for a in atts:
 		match a:
 			"silencer":
+				# Diamètre réglé sur le canon (le modèle seul est une tige fine)
 				var len := L * (0.36 if handgun else 0.24)
-				_part(gun, "Silencer_1", len, p["muzzle"] + Vector3(dir * len * 0.47, 0, 0), dir)
+				var m: Vector3 = p["muzzle"]
+				var mx: float = m.x - dir * L * 0.015
+				var mt := _top_y(faces, mx)
+				var mu := _under_y(faces, mx, mt, L * (0.12 if handgun else 0.06))
+				var cy := m.y
+				var barrel := L * 0.03
+				if mt != -INF and mu != INF:
+					cy = (mt + mu) / 2.0
+					barrel = mt - mu
+				var part := _part(gun, "Silencer_1", len, Vector3(m.x + dir * len * 0.47, cy, m.z), dir)
+				var dia := clampf(barrel * 1.45, L * (0.07 if handgun else 0.035), L * (0.14 if handgun else 0.075))
+				var k := dia / maxf(float(part.get_meta("height")), 0.0001)
+				part.scale = Vector3(1.0, k, k)
 			"optic":
 				# Posé sur la vraie surface du dessus (calculée sur les triangles : les sommets seuls sont
 				# trop espacés et enfonçaient le viseur dans la culasse des pistolets).
@@ -227,9 +239,9 @@ static func add_attachments(gun: Node3D, atts: Array) -> void:
 				dot.position = Vector3(xd, y0 + lift, p["top"].z)
 				gun.add_child(dot)
 			"grip":
-				var part := _part(gun, "Grip", L * 0.14, Vector3.ZERO, dir, true)
+				var part := _part(gun, "Grip", L * (0.2 if handgun else 0.14), Vector3.ZERO, dir, true)
 				var h: float = part.get_meta("height")
-				part.position = p["front_bottom"] - Vector3(0, h * 0.45, 0)
+				part.position = Vector3(mount.x, mount.y - h * 0.45, p["box"].get_center().z)
 			"scope":
 				var len := L * 0.42
 				var part := _part(gun, "Scope_1", len, Vector3.ZERO, dir)
@@ -244,10 +256,24 @@ static func add_attachments(gun: Node3D, atts: Array) -> void:
 				var m: Vector3 = p["muzzle"]
 				_part(gun, "Bayonet", len, Vector3(m.x - dir * len * 0.15, m.y - L * 0.045, m.z), dir)
 			"flashlight":
-				var len := L * 0.13
-				var fb: Vector3 = p["front_bottom"]
-				var m: Vector3 = p["muzzle"]
-				var part := _part(gun, "Flashlight", len, Vector3(fb.x + dir * L * 0.08, lerpf(fb.y, m.y, 0.6), m.z + L * 0.035), dir)
+				var len := L * (0.22 if handgun else 0.13)
+				var part := _part(gun, "Flashlight", len, Vector3.ZERO, dir)
+				var fh: float = part.get_meta("height")
+				var fx: float = mount.x + dir * L * (0.0 if handgun else 0.1)
+				var ft := _top_y(faces, fx)
+				var fu := _under_y(faces, fx, ft, L * (0.35 if handgun else 0.12))
+				if ft == -INF or fu == INF:
+					ft = mount.z
+					fu = mount.y
+				if handgun and not atts.has("grip"):
+					# Sous la carcasse, devant le pontet (sur le côté si une poignée y est déjà)
+					part.position = Vector3(fx, fu - fh * 0.5, p["box"].get_center().z)
+				else:
+					# Sur le côté du garde-main, à mi-hauteur
+					var fy := (ft + fu) / 2.0
+					var side := _side_z(faces, fx, fy)
+					var fz: float = (side[1] if not side.is_empty() else p["box"].end.z) + fh * 0.5
+					part.position = Vector3(fx, fy, fz)
 				var spot := SpotLight3D.new()
 				spot.rotation.y = -dir * PI / 2.0  # éclaire dans l'axe du canon
 				spot.spot_range = 22.0
@@ -259,14 +285,26 @@ static func add_attachments(gun: Node3D, atts: Array) -> void:
 				part.add_child(spot)
 			"bipod":
 				var part := _part(gun, "Bipod", L * 0.16, Vector3.ZERO, dir, true)
-				var fb: Vector3 = p["front_bottom"]
-				part.position = Vector3(fb.x + dir * L * 0.12, fb.y - L * 0.08, fb.z)
+				var bh: float = part.get_meta("height")
+				var bx: float = mount.x + dir * L * 0.12
+				var bt := _top_y(faces, bx)
+				var bu := _under_y(faces, bx, bt, L * 0.12)
+				part.position = Vector3(bx, (bu if bu != INF else mount.y) - bh * 0.45, p["box"].get_center().z)
 			"stock":
+				# Collée au vrai dos de l'arme (haut de la poignée) : on cherche, à cette hauteur,
+				# le premier point plein en partant de l'arrière
 				var len := L * 0.45
 				var box: AABB = p["box"]
 				var g: Vector3 = p["grip"]
 				var rear := box.position.x if dir > 0.0 else box.end.x
-				_part(gun, "Stock", len, Vector3(rear - dir * len * 0.42, g.y + L * 0.06, g.z), dir)
+				var sy: float = g.y + L * 0.06
+				var contact := rear
+				for k in 41:
+					var x := rear + dir * L * 0.6 * k / 40.0
+					if not _side_z(faces, x, sy).is_empty():
+						contact = x
+						break
+				_part(gun, "Stock", len, Vector3(contact - dir * len * 0.46, sy, g.z), dir)
 			"mag":
 				_extended_mag(gun, model, p)
 
@@ -599,6 +637,55 @@ static func _top_y(faces: PackedVector3Array, x: float) -> float:
 			if (u.x - x) * (w.x - x) <= 0.0 and u.x != w.x:
 				best = maxf(best, u.y + (w.y - u.y) * (x - u.x) / (w.x - u.x))
 	return best
+
+
+## Dessous de l'arme en x, sans descendre à plus de « band » sous « top » : le bas du garde-main
+## ou de la carcasse, sans compter le chargeur, le pontet ou la poignée qui pendent plus bas.
+## Renvoie INF si aucune surface n'est dans la bande.
+static func _under_y(faces: PackedVector3Array, x: float, top: float, band: float) -> float:
+	if top == -INF:
+		return INF
+	var best := INF
+	for i in range(0, faces.size() - 2, 3):
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		if x < minf(a.x, minf(b.x, c.x)) or x > maxf(a.x, maxf(b.x, c.x)):
+			continue
+		for e in 3:
+			var u := a if e == 0 else (b if e == 1 else c)
+			var w := b if e == 0 else (c if e == 1 else a)
+			if (u.x - x) * (w.x - x) <= 0.0 and u.x != w.x:
+				var y := u.y + (w.y - u.y) * (x - u.x) / (w.x - u.x)
+				if y >= top - band and y <= top + 0.0001:
+					best = minf(best, y)
+	return best
+
+
+## Point d'attache sous l'avant de l'arme (poignée, lampe, bipied) : x devant le chargeur,
+## y = dessous du garde-main à cet endroit. Vector3(x, y, haut).
+static func _front_mount(faces: PackedVector3Array, p: Dictionary, model: String, gun: Node3D, handgun: bool) -> Vector3:
+	var L: float = p["L"]
+	var dir: float = p["dir"]
+	var box: AABB = p["box"]
+	var muzzle_x: float = p["muzzle"].x
+	var x: float = box.get_center().x + dir * L * (0.25 if handgun else 0.2)
+	var g := mag_geometry(gun, model, box)
+	if not g.is_empty() and Data.MAG_HINTS.has(model):
+		# Bord avant du chargeur (en haut comme en bas, il peut être incliné)
+		var hint: Array = Data.MAG_HINTS[model]
+		var f_top: float = box.position.x + (float(hint[0]) + dir * float(hint[2])) * box.size.x
+		var f_bottom: float = g["bottom"].x + dir * g["width"] * 0.5
+		var mag_front: float = f_top if dir * (f_top - f_bottom) > 0.0 else f_bottom
+		if dir * (x - mag_front) < L * 0.06:
+			x = mag_front + dir * L * 0.08
+	x = clampf(x, minf(muzzle_x - dir * L * 0.12, box.get_center().x), maxf(muzzle_x - dir * L * 0.12, box.get_center().x))
+	var top := _top_y(faces, x)
+	var under := _under_y(faces, x, top, L * (0.35 if handgun else 0.12))
+	if top == -INF or under == INF:
+		var fb: Vector3 = p["front_bottom"]
+		return Vector3(x, fb.y, p["top"].y)
+	return Vector3(x, under, top)
 
 
 ## Point le plus haut de l'arme entre x0 et x1 (dans n'importe quel ordre).
