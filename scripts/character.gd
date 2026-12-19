@@ -95,6 +95,8 @@ var zoomed := false
 
 var _model: Node3D
 var _tree: AnimationTree
+var _anim_acc := 0.0   # temps d'animation en attente (animation à cadence réduite)
+var _anim_phase := 0.0
 var _state := "alive"
 var _gun: Node3D
 var _ring: MeshInstance3D
@@ -139,6 +141,10 @@ func _ready() -> void:
 	_model = People.build(parts, 1.8)
 	add_child(_model)
 	_tree = _model.get_meta("tree")
+	if not is_local:
+		# Animation avancée à la main (voir _animate_lod) : moins souvent de loin ou hors de l'écran
+		_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		_anim_phase = randf() * 0.05  # décale les personnages pour ne pas tous les animer à la même image
 	_set_loadout(class_id)
 
 	# Anneau de couleur au sol pour repérer l'équipe
@@ -938,9 +944,34 @@ func _on_graphics_changed() -> void:
 
 
 func _process(_delta: float) -> void:
+	if not is_local:
+		_animate_lod(_delta)
 	# L'arme pointe toujours dans la direction visée (et pas selon la rotation de la main)
 	if not is_local and alive and visible and _gun != null:
 		People.aim_gun(_gun, _model, -head.global_transform.basis.z)
+
+
+## Les animations des autres personnages sont le plus gros coût du jeu sur une petite configuration.
+## Proche et à l'écran : à chaque image ; plus loin : 15 puis 8 fois par seconde ;
+## hors de l'écran ou caché : 4 fois par seconde (la pose reste à peu près juste pour les ombres).
+const ANIM_STEPS := [0.0, 1.0 / 15.0, 1.0 / 8.0, 0.25]
+
+func _animate_lod(delta: float) -> void:
+	if _tree == null:
+		return
+	_anim_acc += delta
+	var step: float = ANIM_STEPS[3]
+	var cam := get_viewport().get_camera_3d()
+	if visible and cam != null:
+		var p := global_position + Vector3(0, 1.0, 0)
+		if cam.is_position_in_frustum(p):
+			var d := cam.global_position.distance_to(p)
+			step = ANIM_STEPS[0] if d < 14.0 else (ANIM_STEPS[1] if d < 32.0 else ANIM_STEPS[2])
+	if _anim_acc + _anim_phase < step:
+		return
+	_anim_phase = 0.0
+	_tree.advance(_anim_acc)
+	_anim_acc = 0.0
 
 
 ## Arme utilisée par un bot : la première arme « simple » (une balle, sans explosion) de sa classe.
